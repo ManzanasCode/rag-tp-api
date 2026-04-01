@@ -352,6 +352,7 @@ class RAGQuery(BaseModel):
     session_id: Optional[str] = None
     top_k: int = 5
     min_similarity: Optional[float] = None  # Override SIMILARITY_THRESHOLD per request
+    content_max_length: Optional[int] = None  # Truncate chunk/QA content in response (useful for dashboards)
 
 class RatingCreate(BaseModel):
     query_id: str
@@ -546,10 +547,13 @@ async def rag_query(body: RAGQuery):
         )
 
     # 5. Build structured response
+    max_len = body.content_max_length  # None = full content
+
     chunks = [
         {
             "id": str(r["id"]),
-            "content": r["content"],
+            "content": r["content"][:max_len] + "..." if max_len and len(r["content"]) > max_len else r["content"],
+            "content_length": len(r["content"]),
             "filename": r["filename"],
             "document_id": str(r["document_id"]),
             "chunk_index": r["chunk_index"],
@@ -562,8 +566,8 @@ async def rag_query(body: RAGQuery):
     qa_pairs = [
         {
             "id": str(r["id"]),
-            "question": r["question"],
-            "answer": r["answer"],
+            "question": r["question"][:max_len] + "..." if max_len and len(r["question"]) > max_len else r["question"],
+            "answer": r["answer"][:max_len] + "..." if max_len and len(r["answer"]) > max_len else r["answer"],
             "category": r["category"],
             "similarity": round(float(r["similarity"]), 4)
         }
@@ -574,7 +578,7 @@ async def rag_query(body: RAGQuery):
         {
             "id": str(r["id"]),
             "title": r["title"],
-            "content": r["content"],
+            "content": r["content"][:max_len] + "..." if max_len and len(r["content"]) > max_len else r["content"],
             "category": r["category"]
         }
         for r in instruction_rows
